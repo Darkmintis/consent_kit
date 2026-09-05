@@ -7,6 +7,7 @@
 
 **Google UMP for Flutter AdMob in three lines.** Start the app immediately, gather consent in the background, and never request ads until UMP says you can.
 
+[![pub package](https://img.shields.io/pub/v/consent_kit.svg)](https://pub.dev/packages/consent_kit)
 [![Flutter](https://img.shields.io/badge/Platform-Flutter-02569B?logo=flutter)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-3DDC84?logo=android)](https://developer.android.com)
 [![iOS](https://img.shields.io/badge/iOS-000000?logo=apple)](https://developer.apple.com/ios)

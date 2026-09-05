@@ -1,6 +1,10 @@
-## 1.0.0
+# Changelog
 
-First launch.
+All notable changes to this project will be documented in this file.
+
+## [1.0.0]
+
+### Added
 
 - `ConsentKit.bootstrap()` - Google's UMP sequence without blocking `runApp`.
 - `AdGate` and `guardAdLoad()` - ads never load unless UMP allows them.

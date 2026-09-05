@@ -3,6 +3,7 @@ description: >-
   Google UMP for Flutter AdMob in three lines. Bootstrap consent, AdGate,
   privacy-options button, debug-safe. Android, iOS; web/desktop no-op.
 version: 1.0.0
+license: MIT
 homepage: https://github.com/darkmintis/consent_kit
 repository: https://github.com/darkmintis/consent_kit
 issue_tracker: https://github.com/darkmintis/consent_kit/issues
