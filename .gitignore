@@ -57,3 +57,6 @@ coverage/
 
 # Project-specific
 consent_kit.md
+
+# Local-only notes, never published
+.local/
