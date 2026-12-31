@@ -14,4 +14,7 @@ flutter run
 4. Privacy options button shows when UMP requires it
 5. Reset button clears consent state for re-testing
 
-**Note:** Add your AdMob test device ID in the input field for testing.
+The app uses Google's sample AdMob app and banner ids only. To force the form,
+run a debug build, copy the hashed device id that the UMP SDK prints in logcat
+(search for `ConsentDebugSettings`), paste it into the app and tap **Reset and
+show form again**.

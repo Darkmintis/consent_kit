@@ -1,7 +1,7 @@
 import 'package:consent_kit/consent_kit.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +34,7 @@ class ConsentDemoPage extends StatefulWidget {
 
 class _ConsentDemoPageState extends State<ConsentDemoPage> {
   final _testDeviceIdController = TextEditingController();
-  Object? _error;
+  ConsentKitDebugGeography _geography = ConsentKitDebugGeography.eea;
   bool _gathering = false;
 
   @override
@@ -52,43 +52,25 @@ class _ConsentDemoPageState extends State<ConsentDemoPage> {
   ConsentKitConfig _config() {
     final typedId = _testDeviceIdController.text.trim();
     return ConsentKitConfig(
-      debugGeography: ConsentKitDebugGeography.eea,
+      debugGeography: _geography,
       testDeviceIds: typedId.isEmpty ? null : [typedId],
       initializeMobileAds: true,
     );
   }
 
   Future<void> _gatherConsent() async {
-    setState(() {
-      _gathering = true;
-      _error = null;
-    });
-    try {
-      await ConsentKit.bootstrap(config: _config());
-    } catch (error) {
-      _error = error;
-    }
-    if (mounted) {
-      setState(() => _gathering = false);
-    }
+    setState(() => _gathering = true);
+    // Never throws: failures are reported in the result.
+    await ConsentKit.bootstrap(config: _config());
+    if (mounted) setState(() => _gathering = false);
   }
 
   Future<void> _resetAndShowFormAgain() async {
-    setState(() {
-      _gathering = true;
-      _error = null;
-    });
-    try {
-      if (ConsentKit.isInitialized) {
-        await ConsentKit.resetConsent();
-      }
-      await ConsentKit.bootstrap(config: _config());
-    } catch (error) {
-      _error = error;
+    setState(() => _gathering = true);
+    if (ConsentKit.lastResult != null) {
+      await ConsentKit.resetConsent();
     }
-    if (mounted) {
-      setState(() => _gathering = false);
-    }
+    await _gatherConsent();
   }
 
   @override
@@ -110,10 +92,7 @@ class _ConsentDemoPageState extends State<ConsentDemoPage> {
           body: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text(
-                'UMP consent demo',
-                style: theme.textTheme.titleLarge,
-              ),
+              Text('UMP consent demo', style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(
                 'On a real Android or iOS device the Google consent form '
@@ -152,10 +131,10 @@ class _ConsentDemoPageState extends State<ConsentDemoPage> {
                         'Recovered from error',
                         result?.recoveredFromError == true ? 'Yes' : 'No',
                       ),
-                      if (_error != null) ...[
+                      if (result?.error != null) ...[
                         const SizedBox(height: 12),
                         Text(
-                          _error.toString(),
+                          result!.error.toString(),
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
                       ],
@@ -178,6 +157,22 @@ class _ConsentDemoPageState extends State<ConsentDemoPage> {
                       const Text(
                         'Look in logcat / Xcode for the hashed test device ID, '
                         'paste it here, then tap Reset and show form again.',
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<ConsentKitDebugGeography>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ConsentKitDebugGeography.eea,
+                            label: Text('EEA'),
+                          ),
+                          ButtonSegment(
+                            value: ConsentKitDebugGeography.notEea,
+                            label: Text('Not EEA'),
+                          ),
+                        ],
+                        selected: {_geography},
+                        onSelectionChanged: (selected) =>
+                            setState(() => _geography = selected.single),
                       ),
                       const SizedBox(height: 12),
                       TextField(
