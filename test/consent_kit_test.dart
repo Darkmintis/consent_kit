@@ -2,8 +2,8 @@ import 'package:consent_kit/consent_kit.dart';
 import 'package:consent_kit/src/stub_consent_platform.dart';
 import 'package:consent_kit/testing.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   late MockConsentPlatform mock;
@@ -113,57 +113,62 @@ void main() {
       expect(call.debugGeography, ConsentKitDebugGeography.eea);
     });
 
-    test('wraps non-ConsentKitException when ads cannot be requested', () async {
+    test('reports an error when ads cannot be requested', () async {
       mock
         ..setCanRequestAds(false)
         ..setShouldFailInfoUpdate(true);
 
-      await expectLater(
-        ConsentKit.initialize(platform: mock),
-        throwsA(
-          isA<ConsentKitException>().having(
-            (e) => e.cause,
-            'cause',
-            isA<Exception>(),
-          ),
+      final result = await ConsentKit.initialize(platform: mock);
+
+      expect(result.canRequestAds, isFalse);
+      expect(result.recoveredFromError, isFalse);
+      expect(
+        result.error,
+        isA<ConsentKitException>().having(
+          (e) => e.cause,
+          'cause',
+          isA<Exception>(),
         ),
       );
       expect(ConsentKit.isInitialized, isFalse);
-      expect(ConsentKit.lastResult, isNull);
+      expect(ConsentKit.lastResult, result);
     });
 
-    test('preserves ConsentKitException when ads cannot be requested', () async {
+    test('keeps a platform ConsentKitException as the error', () async {
       final failing = _ThrowingConsentPlatform(
         error: const ConsentKitException('native boom'),
         canRequestAds: false,
       );
 
-      await expectLater(
-        ConsentKit.initialize(platform: failing),
-        throwsA(
-          isA<ConsentKitException>().having(
-            (e) => e.message,
-            'message',
-            'native boom',
-          ),
+      final result = await ConsentKit.initialize(platform: failing);
+
+      expect(
+        result.error,
+        isA<ConsentKitException>().having(
+          (e) => e.message,
+          'message',
+          'native boom',
         ),
       );
+      expect(ConsentKit.canRequestAds, isFalse);
     });
 
-    test('recovers from info-update error when previous session allows ads',
-        () async {
-      mock
-        ..setCanRequestAds(true)
-        ..setCachedStatus(ConsentKitStatus.obtained)
-        ..setShouldFailInfoUpdate(true);
+    test(
+      'recovers from info-update error when previous session allows ads',
+      () async {
+        mock
+          ..setCanRequestAds(true)
+          ..setCachedStatus(ConsentKitStatus.obtained)
+          ..setShouldFailInfoUpdate(true);
 
-      final result = await ConsentKit.initialize(platform: mock);
+        final result = await ConsentKit.initialize(platform: mock);
 
-      expect(result.recoveredFromError, isTrue);
-      expect(result.error, isNotNull);
-      expect(result.canRequestAds, isTrue);
-      expect(ConsentKit.isInitialized, isTrue);
-    });
+        expect(result.recoveredFromError, isTrue);
+        expect(result.error, isNotNull);
+        expect(result.canRequestAds, isTrue);
+        expect(ConsentKit.isInitialized, isTrue);
+      },
+    );
 
     test('recovers from form error when previous session allows ads', () async {
       mock
@@ -248,14 +253,16 @@ void main() {
       expect(ConsentKit.canRequestAds, isFalse);
     });
 
-    test('canRequestAds is false when cache is null after init edge case',
-        () async {
-      // Platform that leaves cachedCanRequestAds null but async returns true.
-      final platform = _NullCacheAdsPlatform();
-      await ConsentKit.initialize(platform: platform);
-      // After _buildResult, cache should be populated via canRequestAds().
-      expect(ConsentKit.canRequestAds, isTrue);
-    });
+    test(
+      'canRequestAds is false when cache is null after init edge case',
+      () async {
+        // Platform that leaves cachedCanRequestAds null but async returns true.
+        final platform = _NullCacheAdsPlatform();
+        await ConsentKit.initialize(platform: platform);
+        // After _buildResult, cache should be populated via canRequestAds().
+        expect(ConsentKit.canRequestAds, isTrue);
+      },
+    );
   });
 
   group('ConsentKit.consentStatus', () {
@@ -314,15 +321,17 @@ void main() {
       expect(ConsentKit.lastResult?.isPrivacyOptionsRequired, isFalse);
     });
 
-    test('showPrivacyOptions returns false without updating when not shown',
-        () async {
-      mock.setCanRequestAds(true);
-      final before = await ConsentKit.initialize(platform: mock);
-      mock.setPrivacyOptionsResult(false);
+    test(
+      'showPrivacyOptions returns false without updating when not shown',
+      () async {
+        mock.setCanRequestAds(true);
+        final before = await ConsentKit.initialize(platform: mock);
+        mock.setPrivacyOptionsResult(false);
 
-      expect(await ConsentKit.showPrivacyOptions(), isFalse);
-      expect(ConsentKit.lastResult, same(before));
-    });
+        expect(await ConsentKit.showPrivacyOptions(), isFalse);
+        expect(ConsentKit.lastResult, same(before));
+      },
+    );
   });
 
   group('ConsentKit.initializeMobileAds()', () {
@@ -445,7 +454,9 @@ void main() {
       expect(config.tagForUnderAgeOfConsent, isNull);
       expect(config.initializeMobileAds, isTrue);
       expect(config.infoUpdateTimeout, const Duration(seconds: 10));
-      expect(config.formTimeout, const Duration(seconds: 30));
+      expect(config.formTimeout, isNull);
+      expect(config.mobileAdsTimeout, const Duration(seconds: 10));
+      expect(config.retryDelays, isNotEmpty);
     });
   });
 
@@ -509,9 +520,7 @@ void main() {
       await ConsentKit.initialize(platform: mock);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: PrivacyOptionsButton()),
-        ),
+        const MaterialApp(home: Scaffold(body: PrivacyOptionsButton())),
       );
       await tester.pumpAndSettle();
 
@@ -525,9 +534,7 @@ void main() {
       await ConsentKit.initialize(platform: mock);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: PrivacyOptionsButton()),
-        ),
+        const MaterialApp(home: Scaffold(body: PrivacyOptionsButton())),
       );
       await tester.pumpAndSettle();
 
@@ -565,26 +572,23 @@ void main() {
 
     testWidgets('hides before ConsentKit is initialized', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: PrivacyOptionsButton()),
-        ),
+        const MaterialApp(home: Scaffold(body: PrivacyOptionsButton())),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(IconButton), findsNothing);
     });
 
-    testWidgets('appears after delayed bootstrap when required', (tester) async {
-      final delayed = _DelayedConsentPlatform(
-        delay: const Duration(milliseconds: 20),
-      )
-        ..setCanRequestAds(true)
-        ..setPrivacyOptionsRequired(true);
+    testWidgets('appears after delayed bootstrap when required', (
+      tester,
+    ) async {
+      final delayed =
+          _DelayedConsentPlatform(delay: const Duration(milliseconds: 20))
+            ..setCanRequestAds(true)
+            ..setPrivacyOptionsRequired(true);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: PrivacyOptionsButton()),
-        ),
+        const MaterialApp(home: Scaffold(body: PrivacyOptionsButton())),
       );
       await tester.pump();
       expect(find.byType(IconButton), findsNothing);
@@ -721,10 +725,8 @@ void main() {
 
 /// Platform that throws a ConsentKitException on info update.
 class _ThrowingConsentPlatform implements ConsentPlatform {
-  _ThrowingConsentPlatform({
-    required this.error,
-    required bool canRequestAds,
-  }) : _adsAllowed = canRequestAds;
+  _ThrowingConsentPlatform({required this.error, required bool canRequestAds})
+    : _adsAllowed = canRequestAds;
 
   final ConsentKitException error;
   final bool _adsAllowed;
@@ -750,9 +752,7 @@ class _ThrowingConsentPlatform implements ConsentPlatform {
   }
 
   @override
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  }) async {}
+  Future<void> loadAndShowConsentFormIfRequired() async {}
 
   @override
   Future<ConsentKitStatus> getConsentStatus() async => ConsentKitStatus.unknown;
@@ -799,9 +799,7 @@ class _NullCacheAdsPlatform implements ConsentPlatform {
   }) async {}
 
   @override
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  }) async {}
+  Future<void> loadAndShowConsentFormIfRequired() async {}
 
   @override
   Future<ConsentKitStatus> getConsentStatus() async =>

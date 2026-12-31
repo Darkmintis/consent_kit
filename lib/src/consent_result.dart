@@ -17,7 +17,7 @@ class ConsentKitResult {
   /// allows ads (Google's recommended recovery path).
   final bool recoveredFromError;
 
-  /// The error that was recovered from, if any.
+  /// Why the last gathering failed, or `null` if it succeeded.
   final Object? error;
 
   const ConsentKitResult({
@@ -27,6 +27,25 @@ class ConsentKitResult {
     this.recoveredFromError = false,
     this.error,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConsentKitResult &&
+          other.status == status &&
+          other.canRequestAds == canRequestAds &&
+          other.isPrivacyOptionsRequired == isPrivacyOptionsRequired &&
+          other.recoveredFromError == recoveredFromError &&
+          other.error == error;
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    canRequestAds,
+    isPrivacyOptionsRequired,
+    recoveredFromError,
+    error,
+  );
 
   @override
   String toString() =>

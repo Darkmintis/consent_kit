@@ -44,9 +44,10 @@ abstract class ConsentPlatform {
   });
 
   /// Load and show the consent form if UMP requires it.
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  });
+  ///
+  /// Completes when the form is dismissed, or immediately if none is required.
+  /// Must not time out: the user may take a while to answer.
+  Future<void> loadAndShowConsentFormIfRequired();
 
   /// Refresh and return the current consent status.
   Future<ConsentKitStatus> getConsentStatus();
@@ -60,7 +61,7 @@ abstract class ConsentPlatform {
   /// Whether a consent form is available for this user.
   Future<bool> isConsentFormAvailable();
 
-  /// Show the privacy options form.
+  /// Show the privacy options form and wait until it is dismissed.
   Future<bool> showPrivacyOptionsForm();
 
   /// Reset consent state (testing / development only).

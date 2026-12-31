@@ -20,16 +20,16 @@ class ConsentKitException implements Exception {
 /// Exception thrown when an operation is attempted before initialization.
 class ConsentKitNotInitializedException extends ConsentKitException {
   ConsentKitNotInitializedException()
-      : super(
-          'ConsentKit is not initialized. Call ConsentKit.bootstrap() first.',
-        );
+    : super(
+        'ConsentKit is not initialized. Call ConsentKit.bootstrap() first.',
+      );
 }
 
 /// Exception thrown on unsupported platforms (web, desktop, etc.).
 class ConsentKitUnsupportedPlatformException extends ConsentKitException {
   ConsentKitUnsupportedPlatformException()
-      : super(
-          'ConsentKit only supports Android and iOS. '
-          'This platform is not supported.',
-        );
+    : super(
+        'ConsentKit only supports Android and iOS. '
+        'This platform is not supported.',
+      );
 }

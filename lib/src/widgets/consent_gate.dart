@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 
 import '../../consent_kit.dart';
 
@@ -45,11 +47,12 @@ class ConsentGate extends StatefulWidget {
   /// custom widget. The default is a centered spinner.
   final Widget? loading;
 
-  /// Shown when [waitForConsent] is `true` and gathering fails.
+  /// Shown when [waitForConsent] is `true`, gathering failed and ads are not
+  /// allowed. When `null`, the app is shown with ads off.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)?
-      errorBuilder;
+  errorBuilder;
 
-  /// Called after initialize finishes (including soft recovery).
+  /// Called after initialize finishes, unless [onError] is called instead.
   final void Function(ConsentKitResult result)? onReady;
 
   /// Called when gathering fails and ads cannot be requested.
@@ -60,6 +63,7 @@ class ConsentGate extends StatefulWidget {
   /// Test-only platform override. Do not pass this in production.
   final ConsentPlatform? platform;
 
+  /// Creates a gate that starts consent gathering.
   const ConsentGate({
     super.key,
     this.child,
@@ -72,9 +76,9 @@ class ConsentGate extends StatefulWidget {
     this.onError,
     this.platform,
   }) : assert(
-          child != null || builder != null,
-          'ConsentGate requires child or builder.',
-        );
+         child != null || builder != null,
+         'ConsentGate requires child or builder.',
+       );
 
   @override
   State<ConsentGate> createState() => _ConsentGateState();
@@ -82,13 +86,12 @@ class ConsentGate extends StatefulWidget {
 
 class _ConsentGateState extends State<ConsentGate> {
   Object? _error;
-  bool _ready = false;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    unawaited(_bootstrap());
   }
 
   Widget _app(BuildContext context) {
@@ -96,31 +99,28 @@ class _ConsentGateState extends State<ConsentGate> {
   }
 
   Future<void> _bootstrap() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-      _ready = false;
-    });
-
-    try {
-      final result = await ConsentKit.bootstrap(
-        config: widget.config,
-        platform: widget.platform,
-      );
-      if (!mounted) return;
-      widget.onReady?.call(result);
+    if (!_loading || _error != null) {
       setState(() {
-        _ready = true;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      widget.onError?.call(e);
-      setState(() {
-        _error = e;
-        _loading = false;
+        _loading = true;
+        _error = null;
       });
     }
+
+    final result = await ConsentKit.bootstrap(
+      config: widget.config,
+      platform: widget.platform,
+    );
+    if (!mounted) return;
+    final error = result.canRequestAds ? null : result.error;
+    if (error != null) {
+      widget.onError?.call(error);
+    } else {
+      widget.onReady?.call(result);
+    }
+    setState(() {
+      _error = error;
+      _loading = false;
+    });
   }
 
   @override
@@ -140,42 +140,16 @@ class _ConsentGateState extends State<ConsentGate> {
           );
     }
 
-    if (_error != null) {
-      final retry = _bootstrap;
-      if (widget.errorBuilder != null) {
-        return widget.errorBuilder!(context, _error!, retry);
-      }
-      return MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline, size: 48),
-                  const SizedBox(height: 16),
-                  Text(
-                    _error.toString(),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: retry,
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final error = _error;
+    final errorBuilder = widget.errorBuilder;
+    if (error == null || errorBuilder == null) return _app(context);
 
-    if (_ready) {
-      return _app(context);
-    }
-
-    return const SizedBox.shrink();
+    // An automatic retry may succeed while the error screen is showing.
+    return ListenableBuilder(
+      listenable: ConsentKit.listenable,
+      builder: (context, _) => ConsentKit.canRequestAds
+          ? _app(context)
+          : errorBuilder(context, error, () => unawaited(_bootstrap())),
+    );
   }
 }

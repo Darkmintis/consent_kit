@@ -130,9 +130,7 @@ class MockConsentPlatform implements ConsentPlatform {
   }
 
   @override
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  }) async {
+  Future<void> loadAndShowConsentFormIfRequired() async {
     loadFormCallCount++;
     if (_shouldFailForm) {
       throw Exception('Simulated form failure');

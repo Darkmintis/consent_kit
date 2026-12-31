@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../consent_kit.dart';
 
@@ -19,11 +19,8 @@ class AdGate extends StatelessWidget {
   /// Shown while ads are not allowed. Defaults to an empty box.
   final Widget? placeholder;
 
-  const AdGate({
-    super.key,
-    required this.builder,
-    this.placeholder,
-  });
+  /// Creates a gate around an ad widget.
+  const AdGate({super.key, required this.builder, this.placeholder});
 
   @override
   Widget build(BuildContext context) {

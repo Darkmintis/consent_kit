@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 
 import '../../consent_kit.dart';
 
@@ -8,16 +10,17 @@ import '../../consent_kit.dart';
 /// visible and interactable. This widget hides itself otherwise.
 ///
 /// Listens to [ConsentKit.listenable], so it appears after background
-/// [ConsentKit.bootstrap] finishes.
+/// [ConsentKit.bootstrap] finishes. Works inside both a `material_ui`
+/// `MaterialApp` and a legacy Flutter `MaterialApp`.
 ///
 /// ```dart
 /// AppBar(
-///   actions: [
+///   actions: const [
 ///     PrivacyOptionsButton(),
 ///   ],
 /// )
 /// ```
-class PrivacyOptionsButton extends StatefulWidget {
+class PrivacyOptionsButton extends StatelessWidget {
   /// Optional custom builder. Receives `onPressed` when the button should show.
   final Widget Function(BuildContext context, VoidCallback onPressed)? builder;
 
@@ -27,98 +30,44 @@ class PrivacyOptionsButton extends StatefulWidget {
   /// Tooltip for the default [IconButton].
   final String tooltip;
 
-  /// Called after the privacy form is dismissed (even if unchanged).
+  /// Called after the privacy form was shown and dismissed.
   final VoidCallback? onChanged;
 
-  /// When `true`, re-checks requirement after the form closes.
-  final bool refreshAfterShow;
-
+  /// Creates a button that opens the UMP privacy options form.
   const PrivacyOptionsButton({
     super.key,
     this.builder,
     this.icon = Icons.privacy_tip_outlined,
     this.tooltip = 'Privacy options',
     this.onChanged,
-    this.refreshAfterShow = true,
   });
 
-  @override
-  State<PrivacyOptionsButton> createState() => _PrivacyOptionsButtonState();
-}
-
-class _PrivacyOptionsButtonState extends State<PrivacyOptionsButton> {
-  bool _required = false;
-  bool _checking = true;
-
-  @override
-  void initState() {
-    super.initState();
-    ConsentKit.listenable.addListener(_onConsentChanged);
-    _refresh();
+  Future<void> _show() async {
+    if (await ConsentKit.showPrivacyOptions()) onChanged?.call();
   }
 
-  @override
-  void dispose() {
-    ConsentKit.listenable.removeListener(_onConsentChanged);
-    super.dispose();
-  }
-
-  void _onConsentChanged() {
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    if (!ConsentKit.isInitialized) {
-      if (mounted) {
-        setState(() {
-          _required = false;
-          _checking = false;
-        });
-      }
-      return;
-    }
-
-    try {
-      final required = await ConsentKit.isPrivacyOptionsRequired();
-      if (!mounted) return;
-      setState(() {
-        _required = required;
-        _checking = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _required = ConsentKit.privacyOptionsRequired;
-        _checking = false;
-      });
-    }
-  }
-
-  Future<void> _onPressed() async {
-    final shown = await ConsentKit.showPrivacyOptions();
-    if (!mounted) return;
-    if (shown) {
-      widget.onChanged?.call();
-      if (widget.refreshAfterShow) {
-        await _refresh();
-      }
-    }
-  }
+  void _onPressed() => unawaited(_show());
 
   @override
   Widget build(BuildContext context) {
-    if (_checking || !_required) {
-      return const SizedBox.shrink();
-    }
+    return ListenableBuilder(
+      listenable: ConsentKit.listenable,
+      builder: (context, _) {
+        if (!ConsentKit.privacyOptionsRequired) return const SizedBox.shrink();
 
-    if (widget.builder != null) {
-      return widget.builder!(context, _onPressed);
-    }
+        final custom = builder;
+        if (custom != null) return custom(context, _onPressed);
 
-    return IconButton(
-      tooltip: widget.tooltip,
-      icon: Icon(widget.icon),
-      onPressed: _onPressed,
+        // Without a material_ui theme (a legacy MaterialApp), follow the
+        // surrounding icon color so the button stays visible.
+        final themed = context.findAncestorWidgetOfExactType<Theme>() != null;
+        return IconButton(
+          tooltip: tooltip,
+          icon: Icon(icon),
+          color: themed ? null : IconTheme.of(context).color,
+          onPressed: _onPressed,
+        );
+      },
     );
   }
 }

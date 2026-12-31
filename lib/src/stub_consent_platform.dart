@@ -28,9 +28,7 @@ class StubConsentPlatform implements ConsentPlatform {
   }) async {}
 
   @override
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  }) async {}
+  Future<void> loadAndShowConsentFormIfRequired() async {}
 
   @override
   Future<ConsentKitStatus> getConsentStatus() async => _status;

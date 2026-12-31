@@ -48,8 +48,19 @@ class ConsentKitConfig {
   /// Timeout for the consent-info update request.
   final Duration infoUpdateTimeout;
 
-  /// Timeout for loading / showing the consent form.
-  final Duration formTimeout;
+  /// How long consent gathering waits for the consent form.
+  ///
+  /// `null` (the default) waits as long as the user needs. With a limit,
+  /// gathering completes with an error when it passes, but the form stays on
+  /// screen and the user's answer is still applied when it closes.
+  final Duration? formTimeout;
+
+  /// How long to wait for `MobileAds` to initialize before carrying on.
+  final Duration mobileAdsTimeout;
+
+  /// Delays between automatic retries after gathering failed and ads are not
+  /// allowed. Pass an empty list to turn retries off.
+  final List<Duration> retryDelays;
 
   const ConsentKitConfig({
     this.testDeviceIds,
@@ -57,6 +68,12 @@ class ConsentKitConfig {
     this.tagForUnderAgeOfConsent,
     this.initializeMobileAds = true,
     this.infoUpdateTimeout = const Duration(seconds: 10),
-    this.formTimeout = const Duration(seconds: 30),
+    this.formTimeout,
+    this.mobileAdsTimeout = const Duration(seconds: 10),
+    this.retryDelays = const [
+      Duration(seconds: 5),
+      Duration(seconds: 20),
+      Duration(seconds: 60),
+    ],
   });
 }

@@ -149,11 +149,10 @@ class ConsentKitImpl implements ConsentPlatform {
   }
 
   @override
-  Future<void> loadAndShowConsentFormIfRequired({
-    Duration timeout = const Duration(seconds: 30),
-  }) async {
-    try {
-      final completer = Completer<void>();
+  Future<void> loadAndShowConsentFormIfRequired() async {
+    final completer = Completer<void>();
+    // No timeout: this completes when the user dismisses the form.
+    unawaited(
       ConsentForm.loadAndShowConsentFormIfRequired((FormError? error) {
         if (completer.isCompleted) return;
         if (error != null) {
@@ -163,25 +162,17 @@ class ConsentKitImpl implements ConsentPlatform {
         } else {
           completer.complete();
         }
-      });
-      await completer.future.timeout(
-        timeout,
-        onTimeout: () {
-          throw ConsentKitException(
-            'Consent form timed out after ${timeout.inSeconds} seconds.',
-          );
-        },
-      );
-
-      await _refreshCaches(debugMode: kDebugMode);
-    } on ConsentKitException {
-      rethrow;
-    } catch (e) {
-      throw ConsentKitException(
-        'Failed to load and show consent form.',
-        cause: e,
-      );
-    }
+      }).catchError((Object e) {
+        if (completer.isCompleted) return;
+        completer.completeError(
+          ConsentKitException(
+            'Failed to load and show consent form.',
+            cause: e,
+          ),
+        );
+      }),
+    );
+    await completer.future;
   }
 
   @override
@@ -192,10 +183,7 @@ class ConsentKitImpl implements ConsentPlatform {
       return _cachedStatus!;
     } catch (e) {
       if (_cachedStatus != null) return _cachedStatus!;
-      throw ConsentKitException(
-        'Failed to get consent status.',
-        cause: e,
-      );
+      throw ConsentKitException('Failed to get consent status.', cause: e);
     }
   }
 
@@ -206,10 +194,7 @@ class ConsentKitImpl implements ConsentPlatform {
       return _cachedCanRequestAds!;
     } catch (e) {
       if (_cachedCanRequestAds != null) return _cachedCanRequestAds!;
-      throw ConsentKitException(
-        'Failed to check canRequestAds.',
-        cause: e,
-      );
+      throw ConsentKitException('Failed to check canRequestAds.', cause: e);
     }
   }
 
@@ -246,28 +231,19 @@ class ConsentKitImpl implements ConsentPlatform {
 
   @override
   Future<bool> showPrivacyOptionsForm() async {
-    try {
-      final completer = Completer<bool>();
+    final completer = Completer<bool>();
+    // No timeout: this completes when the user dismisses the form.
+    unawaited(
       ConsentForm.showPrivacyOptionsForm((FormError? error) {
+        if (!completer.isCompleted) completer.complete(error == null);
+      }).catchError((Object e) {
         if (completer.isCompleted) return;
-        completer.complete(error == null);
-      });
-      final shown = await completer.future.timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => false,
-      );
-      if (shown) {
-        await _refreshCaches(debugMode: kDebugMode);
-      }
-      return shown;
-    } on ConsentKitException {
-      rethrow;
-    } catch (e) {
-      throw ConsentKitException(
-        'Failed to show privacy options form.',
-        cause: e,
-      );
-    }
+        completer.completeError(
+          ConsentKitException('Failed to show privacy options form.', cause: e),
+        );
+      }),
+    );
+    return completer.future;
   }
 
   @override
@@ -279,10 +255,7 @@ class ConsentKitImpl implements ConsentPlatform {
       _cachedPrivacyOptionsRequired = false;
       _mobileAdsInitialized = false;
     } catch (e) {
-      throw ConsentKitException(
-        'Failed to reset consent.',
-        cause: e,
-      );
+      throw ConsentKitException('Failed to reset consent.', cause: e);
     }
   }
 
