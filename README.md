@@ -5,7 +5,7 @@
 
 # consent_kit
 
-**Google UMP for Flutter AdMob in three lines.** Start the app immediately, gather consent in the background, and never request ads until UMP says you can.
+**Google UMP consent for Flutter AdMob in three lines:** start the app immediately, gather consent in the background, and load ads only when UMP says you can.
 
 [![pub package](https://img.shields.io/pub/v/consent_kit.svg)](https://pub.dev/packages/consent_kit)
 [![Flutter](https://img.shields.io/badge/Platform-Flutter-02569B?logo=flutter)](https://flutter.dev)
@@ -15,26 +15,30 @@
 
 ---
 
-## Features
+## Why ConsentKit
 
-- **Fire-and-forget `bootstrap()`** - Google's UMP sequence without a `ConsentManager` class.
-- **App UI is not blocked** - the native consent form can appear over your app, like Google's sample.
-- **`AdGate` + `guardAdLoad`** - ads never load unless `canRequestAds` is true.
-- **`PrivacyOptionsButton`** - shows only when UMP requires a privacy entry point.
-- **Safe defaults** - `canRequestAds` is `false` until UMP confirms. Reads never throw before init.
-- **Debug-safe** - test device IDs / debug geography apply only in `kDebugMode`.
-- **Web / desktop no-op** - same `main()`; ads stay off instead of crashing.
-- **Soft recovery** - if gathering fails, previous-session consent can still allow ads.
-- **Testable** - inject `ConsentPlatform` or use `package:consent_kit/testing.dart`.
+`google_mobile_ads` already ships the UMP API, and you can use it directly. It is callback based, so every app ends up writing the same orchestration around it. ConsentKit is that orchestration and nothing else:
+
+- One `bootstrap()` call that runs Google's UMP sequence and never throws.
+- Ads are allowed straight away when UMP still permits them from a previous session.
+- The form is never cut off by a timer: the user's answer is applied however long it takes.
+- Failed attempts (for example an offline first launch) are retried automatically.
+- `AdGate`, `guardAdLoad` and a `PrivacyOptionsButton` for your widgets.
+- A mock platform in `package:consent_kit/testing.dart` for your tests.
+
+It does not load or cache ads for you. If you want a whole ad stack rather than consent only, look at packages such as `ad_flow` or `flutter_admob_kit`.
 
 ---
 
 ## Installation
 
+Requires Flutter 3.47 or newer.
+
 ```yaml
 dependencies:
   consent_kit: ^1.0.0
-  google_mobile_ads: ^5.0.0   # or any 5.x-9.x
+  google_mobile_ads: ">=5.3.0 <10.0.0"
+  material_ui: ^1.14.0 # used by the quickstart below
 ```
 
 ```bash
@@ -74,8 +78,8 @@ Create these in [AdMob Privacy & messaging](https://support.google.com/admob/ans
 ## Quick start
 
 ```dart
-import 'package:flutter/material.dart';
 import 'package:consent_kit/consent_kit.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,6 +106,8 @@ class MyApp extends StatelessWidget {
   }
 }
 ```
+
+Apps still on `package:flutter/material.dart` can use the widgets too; no compatibility bridge is needed.
 
 Debug-only (ignored in release):
 
@@ -143,7 +149,28 @@ void main() {
 }
 ```
 
-Set `waitForConsent: true` only if you want a spinner before first paint.
+Set `waitForConsent: true` only if you want a spinner before first paint. Pass `errorBuilder` to show your own screen when consent fails and ads are not allowed; without it the app is shown with ads off.
+
+---
+
+## When things go wrong
+
+`bootstrap()` completes normally; look at the result.
+
+```dart
+final result = await ConsentKit.bootstrap();
+if (result.error != null) {
+  debugPrint('Consent: ${result.error}, ads allowed: ${result.canRequestAds}');
+}
+```
+
+| Situation | What happens |
+|-----------|--------------|
+| Offline, consent given earlier | UMP still allows ads; `recoveredFromError` is `true` |
+| Offline on first launch | Ads stay off; retried after 5s, 20s and 60s, and again if you call `bootstrap()` |
+| User takes a long time on the form | ConsentKit waits |
+| `formTimeout` set and passed | The result reports an error; the form stays up and the answer is applied when it closes |
+| `MobileAds.initialize()` is slow | ConsentKit stops waiting after `mobileAdsTimeout` |
 
 ---
 
@@ -154,17 +181,16 @@ Set `waitForConsent: true` only if you want a spinner before first paint.
 ```dart
 static Future<ConsentKitResult> bootstrap({
   ConsentKitConfig? config,
+  ConsentPlatform? platform, // tests only
 })
 ```
 
 Google-recommended flow:
 
-1. `requestConsentInfoUpdate`
+1. `requestConsentInfoUpdate` (ads allowed by a previous session are enabled meanwhile)
 2. `loadAndShowConsentFormIfRequired`
 3. Refresh status / `canRequestAds` / privacy-options requirement
 4. `MobileAds.instance.initialize()` when ads are allowed (default)
-
-On gathering errors, recovers if a previous session still allows ads (`result.recoveredFromError == true`).
 
 On web and desktop, uses a stub: `canRequestAds` stays `false`.
 
@@ -175,23 +201,24 @@ On web and desktop, uses a stub: `canRequestAds` stays `false`.
 | `status` | `obtained` / `notRequired` / `required` / `unknown` |
 | `canRequestAds` | UMP says ads may be requested |
 | `isPrivacyOptionsRequired` | App must show a privacy entry point |
-| `recoveredFromError` | Soft recovery from a gathering failure |
+| `error` | Why gathering failed, or `null` |
+| `recoveredFromError` | It failed, but ads are still allowed |
 
 ### Other APIs
 
 | API | Description |
 |-----|-------------|
 | `canRequestAds` | Sync. `false` until UMP allows ads |
-| `guardAdLoad(load)` | Runs `load` only when ads are allowed |
+| `guardAdLoad(load)` | Asks UMP, then runs `load` only when ads are allowed |
 | `ready` | Future that completes when bootstrap finishes |
 | `listenable` | Rebuild widgets when consent changes |
-| `refreshCanRequestAds()` | Live async check |
-| `consentStatus` | Async status (`null` if not ready) |
+| `refreshCanRequestAds()` | Live async check; notifies listeners |
+| `consentStatus` | Async status (`null` if not checked yet) |
 | `isPrivacyOptionsRequired()` | Async privacy entry-point check |
 | `privacyOptionsRequired` | Sync cached value |
-| `showPrivacyOptions()` | Present privacy form |
+| `showPrivacyOptions()` | Present the privacy form |
 | `initializeMobileAds()` | Init ads if allowed |
-| `resetConsent()` | Dev/test reset (then re-`bootstrap`) |
+| `resetConsent()` | Dev/test reset (then `bootstrap` again) |
 | `isInitialized` / `lastResult` | State helpers |
 
 ### `ConsentKitConfig`
@@ -203,19 +230,21 @@ On web and desktop, uses a stub: `canRequestAds` stays `false`.
 | `tagForUnderAgeOfConsent` | `null` | TFUA |
 | `initializeMobileAds` | `true` | Init Mobile Ads after consent |
 | `infoUpdateTimeout` | 10s | |
-| `formTimeout` | 30s | |
+| `formTimeout` | `null` | `null` waits for the user |
+| `mobileAdsTimeout` | 10s | |
+| `retryDelays` | 5s, 20s, 60s | Empty list turns retries off |
 
 ### Widgets
 
 - **`ConsentGate`** - starts bootstrap; shows your app immediately.
-- **`AdGate`** - builds child only when ads are allowed.
-- **`PrivacyOptionsButton`** - GDPR-safe entry point; hidden when not required.
+- **`AdGate`** - builds its child only when ads are allowed.
+- **`PrivacyOptionsButton`** - privacy entry point; hidden when not required.
 
 ### Exceptions
 
 | Exception | When |
 |-----------|------|
-| `ConsentKitException` | Consent / ads failure |
+| `ConsentKitException` | Reported in `ConsentKitResult.error` |
 | `ConsentKitNotInitializedException` | `ready` / `resetConsent` before bootstrap |
 | `ConsentKitUnsupportedPlatformException` | Only if you call `assertSupportedPlatform()` on web/desktop |
 
@@ -268,6 +297,15 @@ Run on an **Android or iOS** device/emulator (not Chrome). The demo:
 5. Lets you paste a hashed test device ID and tap **Reset and show form again**.
 
 Debug geography is EEA. UMP only honors that on a registered test device. Copy the hashed ID from logcat / Xcode (the `ConsentDebugSettings` / `UMPDebugSettings` line), paste it in the demo, then reset.
+
+---
+
+## Limitations
+
+- Only loads you route through `AdGate` or `guardAdLoad` are gated. Check your other ad code.
+- The message and its choices are configured in AdMob, not in this package.
+- Google's sample AdMob ids may have no consent message attached; use your own app id to test the real form.
+- Using this package does not by itself make an app compliant; it is not legal advice.
 
 ---
 

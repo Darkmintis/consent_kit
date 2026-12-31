@@ -6,18 +6,22 @@ The package has a built-in debug geography option. When you set `debugGeography:
 
 ### Step 1: Get Your Test Device ID
 
+The id is printed by Google's UMP SDK, not by ConsentKit. (The
+`[ConsentKit] Test device IDs:` line only repeats the ids you passed in.)
+
 **Android (Logcat):**
 1. Run app in debug mode
 2. Open Android Studio → Logcat
-3. Filter by `ConsentKit`
-4. Look for: `Test device IDs: [YOUR_DEVICE_ID]`
+3. Search for `ConsentDebugSettings` (or run
+   `adb logcat | grep ConsentDebugSettings`)
+4. Look for: `Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("...")`
 5. Copy the hashed device ID
 
 **iOS (Xcode):**
 1. Run app in debug mode
 2. Open Xcode → Window → Devices and Simulators
 3. Select your device → View Device Logs
-4. Search for `UMP` or `ConsentKit`
+4. Search for `UMPDebugSettings`
 5. Copy the device ID
 
 ### Step 2: Configure the Example App
@@ -133,4 +137,4 @@ Expected logs:
 | `canRequestAds` stays false | Form was rejected | User must accept consent |
 | Banner doesn't load | `canRequestAds` = false | Check consent status first |
 | Crash on web | Using `ConsentKitImpl` directly | Use `ConsentKit.bootstrap()` (auto-stubs) |
-| Timeout error | Slow network | Increase `infoUpdateTimeout` in config |
+| Timeout error | Slow network | Increase `infoUpdateTimeout` in config; ConsentKit also retries by itself |

@@ -52,7 +52,7 @@ await ConsentKit.guardAdLoad(() => bannerAd.load());
 | Feature | Raw UMP | ConsentKit |
 |---------|---------|------------|
 | Callback → Future conversion | Write yourself | Built-in |
-| Timeouts (10s info, 30s form) | Write yourself | Built-in |
+| Timeouts (info update, optional form wait) | Write yourself | Built-in |
 | 4-step UMP sequence | Remember correct order | Automatic |
 | Error recovery (previous session) | Write yourself | Built-in |
 | Sync `canRequestAds` getter | Manage your own flag | Built-in |
@@ -97,7 +97,7 @@ await ConsentKit.guardAdLoad(() => bannerAd.load());
 Raw UMP uses `(onSuccess, onError)` callbacks. You need `Completer` for every call. ConsentKit wraps all 4 methods into Futures.
 
 ### Problem 2: UMP Has No Timeouts
-`requestConsentInfoUpdate` can hang forever. ConsentKit adds configurable timeouts (10s default for info, 30s for form).
+`requestConsentInfoUpdate` can hang forever. ConsentKit adds a timeout for the info update (10s) and waits for the user on forms.
 
 ### Problem 3: Wrong Order = Silent Failure
 The 4-step sequence must be: `requestConsentInfoUpdate` → `loadAndShowConsentFormIfRequired` → refresh caches → init MobileAds. Get it wrong and ads silently don't load.
