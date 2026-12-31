@@ -1,0 +1,45 @@
+# This file replaces .gitignore when publishing, so exclusions are repeated here.
+
+# Owner notes and local scripts
+VALUE_PROPOSITION.md
+TESTING.md
+consent_kit.md
+test_publish.ps1
+test_publish.sh
+
+# Build output
+build/
+.dart_tool/
+coverage/
+doc/api/
+/pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+*.log
+*.swp
+.DS_Store
+Thumbs.db
+
+# Generated platform files
+**/ephemeral/
+**/local.properties
+**/key.properties
+**/.gradle/
+**/.kotlin/
+**/.cxx/
+**/gradle-wrapper.jar
+**/gradlew
+**/gradlew.bat
+**/GeneratedPluginRegistrant.*
+**/Generated.xcconfig
+**/flutter_export_environment.sh
+**/Pods/
+**/.symlinks/
+
+.local/
