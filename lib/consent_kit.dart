@@ -1,5 +1,3 @@
-library consent_kit;
-
 export 'src/consent_config.dart';
 export 'src/consent_exception.dart';
 export 'src/consent_platform.dart';
